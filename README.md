@@ -52,3 +52,13 @@ Only the destination table changes. These are expected readings of the source co
 observed runs.
 
 Run the offline checks with: `python -m unittest discover -s tests` (requires PyYAML).
+
+## Scope and limits
+- The offline checks treat the Java as text. They read each `@Value("${key}")` binding
+  and each SQL concatenation from the source, resolve the key in each configuration file,
+  render the SQL, and compare it with `fixture.manifest.json`. They do **not** build or
+  run the application, start a Spring context, or touch a database. Nothing here is
+  application runtime proof.
+- The expected effects are readings of the source code. They are not observations of a
+  Code Understanding analysis.
+- The fixture contains no credentials, hosts, connection strings or personal data.

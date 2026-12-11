@@ -1,8 +1,11 @@
 """Offline checks: configurations, cited source lines and the SQL each configuration yields.
 
-No JVM, Maven or database is used; the Java is read as text. The SQL strings are
-rendered from the exact source lines named in fixture.manifest.json by substituting the
-configured table for the Java field. PyYAML is required (requirements-test.txt).
+Scope: a TEXTUAL model of the Java, not application runtime proof. No JVM, Maven, Spring
+context or database is used. ``test_java_binds_configuration_into_sql`` derives every
+binding from the Java source itself (each ``@Value("${key}")`` placeholder, the field it
+annotates, and each SQL string concatenation that uses that field), resolves the key in
+each configuration file, renders the SQL, and compares it with the static expectations
+in fixture.manifest.json. PyYAML is required (requirements-test.txt).
 Run: python -m unittest discover -s tests
 """
 
@@ -42,7 +45,56 @@ def _render(line_no, table):
     return match.group(1) + table + (match.group(3) or "")
 
 
+_VALUE = re.compile(r'@Value\("\$\{([a-z.]+)\}"\)')
+_FIELD = re.compile(r"private String (\w+);")
+
+
+def _java_bindings():
+    """field -> property key, read from the Java: @Value on the line above the field."""
+    bindings = {}
+    for index, line in enumerate(JAVA):
+        match = _VALUE.search(line)
+        if match:
+            field = _FIELD.search(JAVA[index + 1])
+            assert field, index + 2
+            bindings[field.group(1)] = match.group(1)
+    return bindings
+
+
+def _resolve(data, key):
+    node = data
+    for part in key.split("."):
+        if not isinstance(node, dict) or part not in node:
+            return None
+        node = node[part]
+    return node
+
+
 class FixtureTests(unittest.TestCase):
+    def test_java_binds_configuration_into_sql(self):
+        bindings = _java_bindings()
+        self.assertEqual(
+            bindings,
+            {"sourceTable": "pipeline.source.table", "destinationTable": "pipeline.destination.table"},
+        )
+        sql_lines = [i + 1 for i, line in enumerate(JAVA) if _SQL.search(line)]
+        self.assertEqual(
+            sql_lines,
+            sorted(e["line"] for e in MANIFEST["lines"].values() if "property" in e),
+        )
+        for name, expected in MANIFEST["configurations"].items():
+            data = _config(expected["upload"])
+            for line_no in sql_lines:
+                match = _SQL.search(JAVA[line_no - 1])
+                value = _resolve(data, bindings[match.group(2)])
+                prop = "source" if bindings[match.group(2)].endswith("source.table") else "destination"
+                self.assertEqual(value, expected[prop], (name, line_no))
+                if value is None:
+                    continue  # no value: Spring fails to start; nothing is rendered
+                rendered = match.group(1) + value + (match.group(3) or "")
+                self.assertEqual(rendered, _render(line_no, expected[prop]), (name, line_no))
+                self.assertNotIn("dev.orders_clean", rendered) if name in ("staging", "prod") else None
+
     def test_manifest_lines_are_the_source_lines(self):
         for name in ("source_value", "destination_value"):
             entry = MANIFEST["lines"][name]
