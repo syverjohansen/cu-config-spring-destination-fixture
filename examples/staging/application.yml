@@ -1,0 +1,5 @@
+pipeline:
+  source:
+    table: raw.orders
+  destination:
+    table: staging.orders_clean

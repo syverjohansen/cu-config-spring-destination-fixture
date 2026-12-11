@@ -1,0 +1,2 @@
+# Optional: only needed to run the offline tests.
+PyYAML>=6.0,<7

@@ -1,0 +1,28 @@
+{
+  "fixture": "cu-config-spring-destination-fixture",
+  "test_only": true,
+  "notice": "Expected readings of the source code, not observed runs and not catalog assets.",
+  "java_file": "src/main/java/com/example/orders/OrdersCleanJobConfiguration.java",
+  "configuration_logical_path": "src/main/resources/application.yml",
+  "configuration_media_type": "application/yaml",
+  "pointers": {
+    "source": "/pipeline/source/table",
+    "destination": "/pipeline/destination/table"
+  },
+  "lines": {
+    "source_value": {"line": 29, "text": "    @Value(\"${pipeline.source.table}\")"},
+    "destination_value": {"line": 32, "text": "    @Value(\"${pipeline.destination.table}\")"},
+    "check_source_sql": {"line": 40, "role": "reads", "property": "source", "step": "checkSource"},
+    "load_reader_sql": {"line": 51, "role": "reads", "property": "source", "step": "loadOrdersClean"},
+    "load_writer_sql": {"line": 60, "role": "writes", "property": "destination", "step": "loadOrdersClean"},
+    "verify_destination_sql": {"line": 80, "role": "reads", "property": "destination", "step": "verifyDestination"}
+  },
+  "steps": ["checkSource", "loadOrdersClean", "verifyDestination"],
+  "job": "ordersCleanJob",
+  "configurations": {
+    "repository_default": {"upload": null, "source": "raw.orders", "destination": "dev.orders_clean"},
+    "staging": {"upload": "examples/staging/application.yml", "source": "raw.orders", "destination": "staging.orders_clean"},
+    "prod": {"upload": "examples/prod/application.yml", "source": "raw.orders", "destination": "prod.orders_clean"},
+    "missing_destination": {"upload": "negative_samples/missing_destination/application.yml", "source": "raw.orders", "destination": null}
+  }
+}

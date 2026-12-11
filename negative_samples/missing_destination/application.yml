@@ -1,0 +1,3 @@
+pipeline:
+  source:
+    table: raw.orders
